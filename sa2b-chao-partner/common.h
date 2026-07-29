@@ -9,7 +9,8 @@ enum CustomChaoActs {
 enum ChaoLeashModes {
 	ChaoLeashMode_Disabled,
 	ChaoLeashMode_Free,
-	ChaoLeashMode_Fly
+	ChaoLeashMode_Fly,
+	ChaoLeashMode_Walk
 };
 
 enum StatusChao : __int16 {
@@ -91,12 +92,82 @@ struct CustomData {
 	EntityData1* target;
 	uint16_t noAutoAttackTimer;
 	uint16_t noAttackTimer;
+
+	// --- Stamina / manual assist system ---
+	float stamina;             // 0..StaminaMax. Drains on manual attack/power-up.
+	                            // Intentionally never regenerates mid-level (like a Chao Race meter).
+	bool manualAttack;         // true if the current ChaoAct_Attack was player-triggered (guaranteed hit)
+	                            // vs AI-triggered (Power-stat gated hit chance)
+	bool powerUpActive;
+	uint16_t powerUpTimer;     // frames remaining on the current power-up buff
+
+	// --- Reserved for future features (see TODOs in chao.cpp) ---
+	uint16_t collectedCount;   // drives+animals auto-collected so far this life
+	ObjectMaster* heldRing;    // ring guardian mechanic (Generations/Cream-style)
+	uint8_t ringSaveCount;
+
+	// --- Attack telegraph ("?" over the Chao's head before it commits to an attack) ---
+	uint16_t attackTelegraphTimer; // frames remaining in the "thinking" pose before the hit lands
+
+	// --- Auto-collect feedback: set by mod.cpp's ChaosDrive/Animal hooks, consumed and
+	// advanced by chao.cpp's Chao_Main_r (which is the only place with the Chao's own
+	// ObjectMaster* handy to call AL_SetMotionLink on). Plays the 3-step "receiving an
+	// item" sequence: CAPTURE_MORAU (receiving) -> CAPTURE_SURISURI (nuzzling) ->
+	// CAPTURE_KURUN (happy twirl).
+	// --- Animation and sequences ---
+	int currentAnimation;      // track current animation ID to avoid constantly resetting it and freezing the animation
+	uint16_t captureSequenceStep; // 0=inactive. 1=hover down to item, 2=spin over item, 3=collect and fly back
+	bool goalSequenceStarted;  // true if the end-of-level stunt has been triggered
+	bool playTwirlNextFrame;      // set by mod.cpp to request starting the sequence
+	uint16_t captureSequenceTimer; // frames remaining in the current step
+
+	// Updated unconditionally every frame in Chao_Main_r, so other systems (e.g. the
+	// Chaos Drive auto-collect magnet in mod.cpp) can pull things toward the Chao's
+	// actual position rather than the player's.
+	NJS_POINT3 chaoPosition;
+
+	// Fractional stat-gain accumulator (one slot per ChaoStats value) -- Chaos Drives
+	// give ~20% of a stat bar each in vanilla SA2, so this accumulates fractional
+	// progress and only bumps the real integer StatLevels[] once it reaches 1.0.
+	float statAccumulator[8];
+
+	// --- Interactive Chaos Drive Collection ---
+	ObjectMaster* pendingChaosDrive; // The Chaos Drive currently hovering above the Chao waiting for a Yes/No
+	bool clearIconNextFrame; // Flag to instantly hide the emote bubble after a decision is made
+
+	// --- Dynamic Face ---
+	int faceTimer;
+	short faceEye;
+	short faceMouth;
+	short originalMouth;
+	short originalEye;
+	bool isFaceSaved;
 };
 
 struct ChaoLeash {
 	ChaoLeashModes mode;
 	ChaoData* data;
 	CustomData custom;
+
+	// Baseline PhysData captured once per level entry, so the power-up buff can be
+	// applied/removed cleanly instead of stacking additively on every respawn.
+	bool physBaseCaptured;
+	float basePhysRunSpeed;
+	float basePhysJumpSpeed;
+	float basePhysSpeedCapH;
+
+	// Index into the real, persistent ChaoSlots[] array this Chao came from -- needed
+	// to write stat gains (from auto-collected Drives etc.) back to the actual save
+	// data when returning to the Chao Garden, since `data` above is only a temporary
+	// working copy made when leaving the garden.
+	int chaoSlotIndex;
+
+	// Pointer to the LIVE heap-allocated CHAO_PARAM_GC the game uses during gameplay.
+	// This is chaowp->pParamGC, captured once per frame in Chao_Main_r.
+	// It is the canonical copy that the game's own save path copies back to
+	// ChaoSlots[] on garden re-entry -- so stat gains MUST be written here (in addition
+	// to `data`) to survive the round-trip through the game's save logic.
+	CHAO_PARAM_GC* liveParam;
 };
 
 struct TargetEntityStruct {
@@ -149,8 +220,52 @@ struct MOVE_WORK
 };
 
 extern bool ChaoAssist;
-extern bool ChaoLuck;
 extern ChaoLeash CarriedChao[8];
+
+// New config, read from config.ini in mod.cpp's Init()
+extern bool EnableManualAttack;
+extern bool EnableManualPowerUp;
+extern bool EnableAutoCollect;
+
+extern float StaminaMax;
+extern float AttackStaminaCost;      // per manual attack
+extern float PowerUpStaminaCostPerSec; // drained per second while power-up button is held
+
+extern float PowerUpBoostPercent;    // % stat increase applied while the buff is active
+extern float PowerUpMaxBoostPercent;
+extern uint16_t PowerUpDurationFrames;
+
+// Mod configuration path and saving logic
+#include <string>
+extern std::string ModConfigPath;
+void SaveModSettings();
+
+extern uint16_t AutoCollectAfter;    // start auto-collecting once the player already holds this many
+extern bool AutoCollectDrives;
+extern bool AutoCollectAnimals;
+
+extern int MinMoodToHelp;   // below this EM_MD_PLEASURE value, the Chao stops assisting entirely
+extern int MaxHungerToHelp; // above this EM_ST_HUNGER value, the Chao stops assisting entirely
+extern bool EnableMoodGating; // master switch: set to false to ignore Mood/Hunger entirely for attacks
+extern bool DebugConsole;
+
+extern bool EnableRingGuardian;
+extern bool EnableRingDefense;
+extern int RingSaveLimit;
+extern bool EnableAttackTelegraph;
+extern uint16_t AttackTelegraphFrames;
+extern int AttackTelegraphIconType; // AL_ICON.CurrType/NextType value for the attack telegraph bubble. Confirmed: 1 = "!"
+extern uint16_t CaptureSequenceStepFrames;
+extern float DriveStatGainPercent; // how much of the original 20% growth is awarded per item auto-collected (e.g. 0.2f = 4%)
+
+extern bool LevelGoalHit;
+
+void LoadChaoLevel(int character);
+void UnloadChao();
+
+// Applies or removes the temporary power-up buff on a player's PhysData.
+// Defined in mod.cpp, called every frame from chao.cpp's Chao_Main_r.
+void ApplyChaoPowerUp(int playerid);
 
 DataPointer(ObjectMaster*, WorldMasterTask, 0x1A0F94C);
 VoidFunc(ALW_Create, 0x530B80);

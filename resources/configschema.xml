@@ -2,11 +2,87 @@
 <ConfigSchema xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns="http://www.sonicretro.org">
   <Groups>
     <Group name="Functionalities">
-      <Property name="EnablePowerups" type="bool" defaultvalue="False" display="Enable Powerups">
-        <HelpText>The stats of your chao partner will improve yours with this enabled.</HelpText>
+      <Property name="EnableChaoAssist" type="bool" defaultvalue="False" display="Enable Chao Auto-Attack">
+        <HelpText>The Chao can attack enemies on its own. Frequency scales with its Run stat, and whether the hit actually lands scales with its Power stat.</HelpText>
       </Property>
-      <Property name="EnableChaoAssist" type="bool" defaultvalue="False" display="Enable Chao Assist">
-        <HelpText>The Chao can attack enemies and collect things with this enabled.</HelpText>
+      <Property name="EnableManualAttack" type="bool" defaultvalue="True" display="Enable Manual Attack Button">
+        <HelpText>Press the Chao Attack button to make it attack the nearest enemy on demand. Always lands, costs Stamina.</HelpText>
+      </Property>
+      <Property name="EnableManualPowerUp" type="bool" defaultvalue="True" display="Enable Manual Power Up Button">
+        <HelpText>Hold the Power Up button for a short, capped stat boost (like a Speed Up item box). Drains Stamina while held.</HelpText>
+      </Property>
+    </Group>
+    <Group name="AutoCollect">
+      <Property name="After" type="int" defaultvalue="10" display="Auto-Collect After (count)">
+        <HelpText>How many Chaos Drives you must already have carried before your Chao starts pulling in more automatically. Set to 0 to auto-collect from the very first one.</HelpText>
+      </Property>
+      <Property name="Drives" type="bool" defaultvalue="True" display="Auto-Collect Chaos Drives">
+      </Property>
+      <Property name="AskToConsumeDrives" type="bool" defaultvalue="True" display="Ask before consuming Drives">
+        <HelpText>If enabled, the Chao will hold the Chaos Drive and wait for your decision (Right = Consume, Left = Reject/Give to Player) before eating it.</HelpText>
+      </Property>
+      <Property name="Animals" type="bool" defaultvalue="True" display="Auto-Collect Animals (not yet functional)">
+        <HelpText>Reserved for a future update -- Animal auto-collect isn't implemented yet, this toggle currently has no effect.</HelpText>
+      </Property>
+      <Property name="CaptureSequenceStepFrames" type="int" defaultvalue="15" display="Capture Animation Step Duration (frames)">
+        <HelpText>Duration of each of the 3 steps your Chao plays when it collects an item: receiving, nuzzling, then a happy twirl.</HelpText>
+      </Property>
+      <Property name="DriveStatGainPercent" type="float" defaultvalue="0.20" display="Drive Stat Gain %">
+        <HelpText>Fraction of a stat bar gained per auto-collected Chaos Drive (matches its color: Yellow=Swim, Green=Run, Red=Power, Purple=Fly). Vanilla default: 0.20 (20%).</HelpText>
+      </Property>
+    </Group>
+    <Group name="Stamina">
+      <Property name="Max" type="float" defaultvalue="100" display="Max Stamina">
+        <HelpText>Fills once when entering a level. Does not regenerate mid-level, like a Chao Race meter.</HelpText>
+      </Property>
+      <Property name="AttackCost" type="float" defaultvalue="5" display="Attack Stamina Cost">
+      </Property>
+      <Property name="PowerUpCostPerSec" type="float" defaultvalue="20" display="Power Up Stamina Cost / sec">
+      </Property>
+    </Group>
+    <Group name="PowerUp">
+      <Property name="BoostPercent" type="float" defaultvalue="15" display="Power Up Boost %">
+      </Property>
+      <Property name="MaxBoostPercent" type="float" defaultvalue="50" display="Power Up Max Boost % (hard cap)">
+      </Property>
+      <Property name="GraceFrames" type="int" defaultvalue="60" display="Power Up Grace Frames After Release">
+      </Property>
+    </Group>
+    <Group name="Assist">
+      <Property name="EnableMoodGating" type="bool" defaultvalue="False" display="Gate Attacks on Mood/Hunger">
+        <HelpText>If enabled, your Chao refuses to attack when too sad or too hungry (thresholds below). Off by default.</HelpText>
+      </Property>
+      <Property name="MinMoodToHelp" type="int" defaultvalue="-50" display="Min Mood To Help">
+        <HelpText>Below this Mood value, the Chao stops attacking entirely (only applies if the toggle above is on).</HelpText>
+      </Property>
+      <Property name="MaxHungerToHelp" type="int" defaultvalue="200" display="Max Hunger To Help">
+        <HelpText>Above this Hunger value, the Chao stops attacking entirely (only applies if the toggle above is on).</HelpText>
+      </Property>
+    </Group>
+    <Group name="Debug">
+      <Property name="Console" type="bool" defaultvalue="False" display="Enable Debug Console">
+        <HelpText>Opens a console window showing Stamina, Power Up state, and raw button values every ~0.5s. Useful for testing gamepad button mapping.</HelpText>
+      </Property>
+    </Group>
+    <Group name="Rings">
+      <Property name="EnableRingGuardian" type="bool" defaultvalue="True" display="Enable Ring Guardian">
+        <HelpText>If you'd be killed with 0 rings, your Chao hands over 1 ring first (limited uses per level).</HelpText>
+      </Property>
+      <Property name="EnableRingDefense" type="bool" defaultvalue="True" display="Enable Swim Ring Defense">
+        <HelpText>Your Chao's Swim stat refunds a percentage of rings lost on any hit.</HelpText>
+      </Property>
+      <Property name="RingSaveLimit" type="int" defaultvalue="5" display="Ring Guardian Uses Per Level">
+      </Property>
+    </Group>
+    <Group name="Attack">
+      <Property name="EnableTelegraph" type="bool" defaultvalue="True" display="Enable Attack Telegraph (&quot;!&quot; pose)">
+        <HelpText>Your Chao shows a thinking/question-mark pose for a moment before committing to an attack.</HelpText>
+      </Property>
+      <Property name="TelegraphFrames" type="int" defaultvalue="20" display="Telegraph Duration (frames)">
+        <HelpText>60 = 1 second. How long the Chao holds the "?" pose before actually attacking.</HelpText>
+      </Property>
+      <Property name="AttackTelegraphIconType" type="int" defaultvalue="1" display="Attack Telegraph Icon Type">
+        <HelpText>AL_ICON.CurrType value for the head bubble shown before attacking. Confirmed in-game: 1 = "!"</HelpText>
       </Property>
     </Group>
   </Groups>
